@@ -115,7 +115,7 @@ test('solving a card keeps only the chosen answer in the tab order before Next',
 });
 test('site nav resets mobile menu and focus at the desktop breakpoint', () => {
   const nav = read('components/app/site-nav.tsx');
-  assert.match(nav, /matchMedia\('\\(min-width: 1024px\\)'\)/);
+  assert.match(nav, /matchMedia\('\(min-width: 1024px\)'\)/);
   assert.match(nav, /addEventListener\('change', closeOnDesktop\)/);
   assert.match(nav, /removeEventListener\('change', closeOnDesktop\)/);
   assert.match(nav, /setIsOpen\(false\)/);
