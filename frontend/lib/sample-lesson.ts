@@ -11,6 +11,7 @@ interface LessonCard {
   question: string;
   choices: readonly [string, string, string];
   correct: 0 | 1 | 2;
+  hints: readonly [string | null, string | null, string | null];
   feedback: string;
 }
 
@@ -25,6 +26,11 @@ const englishCards = [
     question: 'In this fictional example, how much would leave your cash balance?',
     choices: ['₹100', '₹106', '₹94'],
     correct: 1,
+    hints: [
+      '₹100 covers the price alone. Where do the ₹6 in charges fit?',
+      null,
+      'Subtracting ₹6 treats the charge as a discount. Does a charge lower the cost?',
+    ],
     feedback:
       '₹106 includes both the investment price and the hypothetical charges. Always distinguish those amounts when reading a statement.',
   },
@@ -43,6 +49,11 @@ const englishCards = [
       'Basket A can never lose money.',
     ],
     correct: 0,
+    hints: [
+      null,
+      'Several businesses can lose value at the same time. Can a profit be guaranteed?',
+      'Basket A depends on one business. What happens if that business loses value?',
+    ],
     feedback:
       'Spreading exposure may reduce concentration risk. All investments in a basket can still fall in value.',
   },
@@ -60,6 +71,11 @@ const englishCards = [
       'An unrealised change in value.',
     ],
     correct: 2,
+    hints: [
+      'The price can change again before a sale. Has anyone promised a payment?',
+      'A price change alone does not put cash in the bank. Has a sale taken place?',
+      null,
+    ],
     feedback:
       'It is an unrealised gain in this example. Selling, applicable costs and later price changes may affect what is eventually received.',
   },
@@ -76,6 +92,11 @@ const hindiCards = [
     question: 'इस काल्पनिक उदाहरण में आपके नकद बैलेंस से कितनी रकम निकलेगी?',
     choices: ['₹100', '₹106', '₹94'],
     correct: 1,
+    hints: [
+      '₹100 सिर्फ़ कीमत है। ₹6 के शुल्क का हिसाब कहाँ है?',
+      null,
+      '₹6 घटाने पर शुल्क को छूट मान लिया जाता है। क्या शुल्क से खर्च कम होता है?',
+    ],
     feedback:
       '₹106 में कीमत और काल्पनिक शुल्क दोनों शामिल हैं। स्टेटमेंट पढ़ते समय इन रकमों में अंतर समझें।',
   },
@@ -93,6 +114,11 @@ const hindiCards = [
       'टोकरी A में कभी नुकसान नहीं हो सकता।',
     ],
     correct: 0,
+    hints: [
+      null,
+      'कई कारोबारों का मूल्य एक साथ घट सकता है। फिर मुनाफ़े की गारंटी कैसे होगी?',
+      'टोकरी A में एक ही कारोबार है। अगर उसका मूल्य घटे तो टोकरी पर क्या असर होगा?',
+    ],
     feedback:
       'जोखिम बाँटने से एक कारोबार पर निर्भरता घट सकती है। फिर भी टोकरी के सभी निवेशों का मूल्य घट सकता है।',
   },
@@ -110,12 +136,21 @@ const hindiCards = [
       'मूल्य में अप्राप्त बदलाव।',
     ],
     correct: 2,
+    hints: [
+      'बिक्री से पहले कीमत फिर बदल सकती है। क्या किसी ने भुगतान का वादा किया है?',
+      'सिर्फ़ कीमत बदलने से खाते में पैसे नहीं आते। क्या निवेश बेचा गया है?',
+      null,
+    ],
     feedback:
       'इस उदाहरण में यह अप्राप्त लाभ है। बेचने का समय, लागू खर्च और कीमत में बदलाव मिलने वाली रकम को प्रभावित कर सकते हैं।',
   },
 ] as const satisfies readonly LessonCard[];
 
 export const sampleLesson = { en: englishCards, hi: hindiCards } as const;
+
+export function lessonFeedback(card: LessonCard, choice: number) {
+  return choice === card.correct ? card.feedback : card.hints[choice];
+}
 
 export interface LessonProgress {
   step: number;
