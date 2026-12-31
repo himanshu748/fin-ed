@@ -12,8 +12,13 @@ const compiled = ts.transpileModule(read('lib/sample-lesson.ts'), {
 }).outputText;
 const lessonModule = { exports: {} };
 new Function('module', 'exports', compiled)(lessonModule, lessonModule.exports);
-const { initialLessonProgress, lessonProgressReducer, lessonLanguages, sampleLesson } =
-  lessonModule.exports;
+const {
+  initialLessonProgress,
+  lessonFeedback,
+  lessonProgressReducer,
+  lessonLanguages,
+  sampleLesson,
+} = lessonModule.exports;
 
 const choose = (state, choice) => lessonProgressReducer(state, { type: 'choose', choice });
 const next = (state) => lessonProgressReducer(state, { type: 'next' });
@@ -41,6 +46,36 @@ test('both lesson languages use matching concepts, correct answers and numeric e
   }
   assert.equal(sampleLesson.en[0].choices[sampleLesson.en[0].correct], '₹106');
   assert.equal(sampleLesson.hi[0].choices[sampleLesson.hi[0].correct], '₹106');
+});
+
+test('retry hints follow each misconception across language switches without advancing', () => {
+  const concepts = {
+    cost: { 0: [/price alone/, /सिर्फ़ कीमत/], 2: [/discount/, /छूट/] },
+    risk: { 1: [/same time/, /एक साथ/], 2: [/one business/, /एक ही कारोबार/] },
+    value: { 0: [/promised a payment/, /भुगतान का वादा/], 1: [/sale/, /बेचा/] },
+  };
+  let state = initialLessonProgress;
+  for (const card of sampleLesson.en) {
+    for (const choice of card.choices.keys()) {
+      if (choice === card.correct) continue;
+      state = choose(state, choice);
+      assert.equal(next(state), state);
+      for (const [index, language] of lessonLanguages.entries()) {
+        const localized = sampleLesson[language][state.step];
+        const hint = lessonFeedback(localized, state.choice);
+        assert.match(hint, concepts[card.id][choice][index]);
+        assert.ok(!hint.includes(localized.choices[card.correct]));
+      }
+    }
+    state = choose(state, card.correct);
+    for (const language of lessonLanguages) {
+      const localized = sampleLesson[language][state.step];
+      assert.equal(lessonFeedback(localized, state.choice), localized.feedback);
+    }
+    state = next(state);
+  }
+  assert.deepEqual(state, { step: 3, choice: null });
+  assert.deepEqual(lessonProgressReducer(state, { type: 'reset' }), initialLessonProgress);
 });
 
 test('wrong and invalid choices cannot advance; a correct choice locks the exercise', () => {

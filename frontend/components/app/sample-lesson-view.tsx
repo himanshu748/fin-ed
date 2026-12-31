@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import {
   type LessonLanguage,
   initialLessonProgress,
+  lessonFeedback,
   lessonProgressReducer,
   sampleLesson,
 } from '@/lib/sample-lesson';
@@ -245,7 +246,7 @@ export function SampleLessonView() {
                       )}
                     >
                       <p className="font-semibold">{solved ? content.correct : content.retry}</p>
-                      {solved && <p className="mt-1 leading-relaxed">{card.feedback}</p>}
+                      <p className="mt-1 leading-relaxed">{lessonFeedback(card, state.choice)}</p>
                     </div>
                   )}
                 </div>
