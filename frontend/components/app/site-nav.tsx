@@ -44,7 +44,18 @@ export function SiteNav({ connectLabel, isConnecting, onConnect }: SiteNavProps)
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)');
     const closeOnDesktop = () => {
-      if (desktop.matches) setIsOpen(false);
+      if (!desktop.matches) return;
+      const active = document.activeElement;
+      const focusInMenu =
+        active === menuButtonRef.current ||
+        (active instanceof Node && menuRef.current?.contains(active));
+      setIsOpen(false);
+      if (focusInMenu) {
+        menuButtonRef.current
+          ?.closest('header')
+          ?.querySelector<HTMLAnchorElement>('nav a[href]')
+          ?.focus();
+      }
     };
     closeOnDesktop();
     desktop.addEventListener('change', closeOnDesktop);
