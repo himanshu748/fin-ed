@@ -39,6 +39,18 @@ export function SiteNav({ connectLabel, isConnecting, onConnect }: SiteNavProps)
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  // The mobile menu only exists below lg; reset it when the layout
+  // switches to desktop so it cannot reappear stale on resize back.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setIsOpen(false);
+    };
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
   useEffect(() => {
     const handleScroll = () => setHasScrolled(window.scrollY > 12);
     handleScroll();
