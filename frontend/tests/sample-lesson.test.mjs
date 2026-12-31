@@ -119,6 +119,7 @@ test('site nav resets mobile menu and focus at the desktop breakpoint', () => {
   assert.match(nav, /addEventListener\('change', closeOnDesktop\)/);
   assert.match(nav, /removeEventListener\('change', closeOnDesktop\)/);
   assert.match(nav, /setIsOpen\(false\)/);
-  assert.match(nav, /menuRef\.current\?\.contains\(active\)/);
+  assert.match(nav, /createMobileMenuFocusTracker/);
+  assert.match(nav, /hadMenuFocusRef\.current = focusTracker\.hasMenuFocus\(\)/);
   assert.match(nav, /querySelector<HTMLAnchorElement>\('nav a\[href\]'\)/);
 });
