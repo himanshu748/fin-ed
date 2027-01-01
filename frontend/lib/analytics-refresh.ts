@@ -9,7 +9,8 @@ export function createAnalyticsRefresh(
   async function refresh() {
     current?.abort();
     current = new AbortController();
-    const { signal } = current;
+    const request = current;
+    const { signal } = request;
     try {
       const response = await fetch('/api/analytics', { cache: 'no-store', signal });
       if (!response.ok) throw new Error('Analytics request failed');
@@ -19,8 +20,19 @@ export function createAnalyticsRefresh(
       setStatus('live');
     } catch {
       if (!signal.aborted) setStatus('unavailable');
+    } finally {
+      if (current === request) current = undefined;
     }
   }
 
-  return { refresh, cancel: () => current?.abort() };
+  async function poll() {
+    if (!current) await refresh();
+  }
+
+  function cancel() {
+    current?.abort();
+    current = undefined;
+  }
+
+  return { refresh, poll, cancel };
 }
