@@ -51,15 +51,11 @@ export function SiteNav({ connectLabel, isConnecting, onConnect }: SiteNavProps)
       menuButton: menuButtonRef.current,
       getMenu: () => menuRef.current,
     });
-    const handleFocusIn = (event: FocusEvent) =>
-      focusTracker.handleFocusIn(event.target);
-    const handlePointerDown = (event: PointerEvent) =>
-      focusTracker.handlePointerDown(event.target);
+    const handleFocusIn = (event: FocusEvent) => focusTracker.handleFocusIn(event.target);
+    const handlePointerDown = (event: PointerEvent) => focusTracker.handlePointerDown(event.target);
     const closeOnDesktop = () => {
       if (!desktop.matches) return;
-      const focusInMenu = focusTracker.consumeRestoreIntent(
-        document.activeElement
-      );
+      const focusInMenu = focusTracker.consumeRestoreIntent(document.activeElement);
       setIsOpen(false);
       if (focusInMenu) {
         menuButtonRef.current
