@@ -72,16 +72,16 @@ export function CallAnalyticsDashboard() {
   const [summary, setSummary] = useState<CallAnalyticsSummary | null>(null);
   const [status, setStatus] = useState<'loading' | 'live' | 'unavailable'>('loading');
 
-  const [{ refresh, cancel }] = useState(() => createAnalyticsRefresh(setSummary, setStatus));
+  const [{ refresh, poll, cancel }] = useState(() => createAnalyticsRefresh(setSummary, setStatus));
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 5_000);
+    const timer = window.setInterval(() => void poll(), 5_000);
     return () => {
       window.clearInterval(timer);
       cancel();
     };
-  }, [refresh, cancel]);
+  }, [refresh, poll, cancel]);
 
   const totals = summary?.totals ?? {
     total_calls: 0,
