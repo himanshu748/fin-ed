@@ -1,15 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, CircleX, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Reveal } from '@/components/app/reveal';
 import { useAnimatedNumber } from '@/hooks/use-animated-number';
-import {
-  type CallAnalyticsSummary,
-  type CallDetail,
-  decodeCallAnalyticsSummary,
-} from '@/lib/call-analytics';
+import { createAnalyticsRefresh } from '@/lib/analytics-refresh';
+import type { CallAnalyticsSummary, CallDetail } from '@/lib/call-analytics';
 import { cn } from '@/lib/shadcn/utils';
 
 const DETAIL_LABELS: Record<CallDetail, string> = {
@@ -75,22 +72,16 @@ export function CallAnalyticsDashboard() {
   const [summary, setSummary] = useState<CallAnalyticsSummary | null>(null);
   const [status, setStatus] = useState<'loading' | 'live' | 'unavailable'>('loading');
 
-  const refresh = useCallback(async () => {
-    try {
-      const response = await fetch('/api/analytics', { cache: 'no-store' });
-      if (!response.ok) throw new Error('Analytics request failed');
-      setSummary(decodeCallAnalyticsSummary(await response.json()));
-      setStatus('live');
-    } catch {
-      setStatus('unavailable');
-    }
-  }, []);
+  const [{ refresh, poll, cancel }] = useState(() => createAnalyticsRefresh(setSummary, setStatus));
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 5_000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
+    const timer = window.setInterval(() => void poll(), 5_000);
+    return () => {
+      window.clearInterval(timer);
+      cancel();
+    };
+  }, [refresh, poll, cancel]);
 
   const totals = summary?.totals ?? {
     total_calls: 0,

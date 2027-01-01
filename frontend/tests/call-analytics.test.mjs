@@ -247,3 +247,121 @@ test('analytics route and responsive dashboard expose the Day 8 contract', () =>
   assert.match(page, /CallAnalyticsDashboard/);
   assert.match(nav, /href:\s*['"]\/analytics['"]/);
 });
+
+const { createAnalyticsRefresh } = require('../lib/analytics-refresh.ts');
+
+function controlledRefresh(t) {
+  const requests = [];
+  const updates = [];
+  t.mock.method(globalThis, 'fetch', (_url, { signal }) => {
+    const request = Promise.withResolvers();
+    requests.push({ ...request, signal });
+    return request.promise;
+  });
+  const controls = createAnalyticsRefresh(
+    (summary) => updates.push(summary.success_definition),
+    (status) => updates.push(status)
+  );
+  return { ...controls, requests, updates };
+}
+
+test('a late response body and an older failure cannot overwrite the latest snapshot', async (t) => {
+  const { refresh, requests, updates } = controlledRefresh(t);
+  const first = refresh();
+  const body = Promise.withResolvers();
+  const reading = Promise.withResolvers();
+  requests[0].resolve({
+    ok: true,
+    json: () => {
+      reading.resolve();
+      return body.promise;
+    },
+  });
+  await reading.promise;
+  const second = refresh();
+  const latest = refresh();
+  requests[2].resolve(Response.json(validSummary({ success_definition: 'Newer snapshot' })));
+  await latest;
+  assert.deepEqual(updates, ['Newer snapshot', 'live']);
+
+  body.resolve(validSummary({ success_definition: 'Older snapshot' }));
+  requests[1].reject(new Error('Old request failed'));
+  await Promise.all([first, second]);
+  assert.deepEqual(updates, ['Newer snapshot', 'live']);
+});
+
+test('current failure preserves the previous summary and a later refresh recovers', async (t) => {
+  const { refresh, requests, updates } = controlledRefresh(t);
+  const initial = refresh();
+  requests[0].resolve(Response.json(validSummary({ success_definition: 'Initial snapshot' })));
+  await initial;
+  const failed = refresh();
+  requests[1].resolve(new Response(null, { status: 503 }));
+  await failed;
+  assert.deepEqual(updates, ['Initial snapshot', 'live', 'unavailable']);
+
+  const recovered = refresh();
+  requests[2].resolve(Response.json(validSummary({ success_definition: 'Recovered snapshot' })));
+  await recovered;
+  assert.deepEqual(updates.slice(3), ['Recovered snapshot', 'live']);
+});
+
+test('cleanup cancels pending work without publishing updates and allows effect restart', async (t) => {
+  const { refresh, cancel, requests, updates } = controlledRefresh(t);
+  const pending = refresh();
+  cancel();
+  assert.equal(requests[0].signal.aborted, true);
+  requests[0].resolve(Response.json(validSummary()));
+  await pending;
+  assert.deepEqual(updates, []);
+
+  const restarted = refresh();
+  requests[1].resolve(Response.json(validSummary()));
+  await restarted;
+  assert.equal(updates.at(-1), 'live');
+});
+
+test('automatic polls wait for a slow request and resume after it completes', async (t) => {
+  const { refresh, poll, requests, updates } = controlledRefresh(t);
+  const first = refresh();
+  const body = Promise.withResolvers();
+  const reading = Promise.withResolvers();
+  requests[0].resolve({
+    ok: true,
+    json: () => {
+      reading.resolve();
+      return body.promise;
+    },
+  });
+  await reading.promise;
+
+  await poll();
+  await poll();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].signal.aborted, false);
+
+  body.resolve(validSummary({ success_definition: 'Slow snapshot' }));
+  await first;
+  assert.deepEqual(updates, ['Slow snapshot', 'live']);
+
+  const next = poll();
+  assert.equal(requests.length, 2);
+  requests[1].resolve(Response.json(validSummary({ success_definition: 'Next snapshot' })));
+  await next;
+  assert.deepEqual(updates.slice(2), ['Next snapshot', 'live']);
+});
+
+test('manual refresh supersedes a poll without letting an old completion clear the active request', async (t) => {
+  const { refresh, poll, requests, updates } = controlledRefresh(t);
+  const oldPoll = poll();
+  const manual = refresh();
+  assert.equal(requests[0].signal.aborted, true);
+  requests[0].resolve(Response.json(validSummary()));
+  await oldPoll;
+  await poll();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].signal.aborted, false);
+  requests[1].resolve(Response.json(validSummary({ success_definition: 'Manual snapshot' })));
+  await manual;
+  assert.deepEqual(updates, ['Manual snapshot', 'live']);
+});
