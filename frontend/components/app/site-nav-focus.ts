@@ -1,5 +1,5 @@
 type FocusContainer = {
-  contains: (target: unknown) => boolean;
+  contains: (target: Node | null) => boolean;
 };
 
 /**
@@ -20,7 +20,7 @@ export function createMobileMenuFocusTracker({
   let focusWasInMobileMenu = false;
 
   const isInMobileMenu = (target: unknown) =>
-    target === menuButton || Boolean(getMenu()?.contains(target));
+    target === menuButton || Boolean(getMenu()?.contains(target as Node));
 
   return {
     handleFocusIn(target: unknown) {
