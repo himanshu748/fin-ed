@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/shadcn/utils';
+import { createMobileMenuFocusTracker } from './site-nav-focus';
 
 const NAV_ITEMS = [
   { href: '/lesson', label: 'Lesson (no sign-up)' },
@@ -38,6 +39,41 @@ export function SiteNav({ connectLabel, isConnecting, onConnect }: SiteNavProps)
   const [hasScrolled, setHasScrolled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // The mobile menu only exists below lg; reset it when the layout
+  // switches to desktop so it cannot reappear stale on resize back.
+  // Focus intent is tracked from focusin/pointerdown because the browser
+  // can blur a focused mobile link to <body> before the matchMedia change
+  // handler runs, which would otherwise lose the focus restore.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const focusTracker = createMobileMenuFocusTracker({
+      menuButton: menuButtonRef.current,
+      getMenu: () => menuRef.current,
+    });
+    const handleFocusIn = (event: FocusEvent) => focusTracker.handleFocusIn(event.target);
+    const handlePointerDown = (event: PointerEvent) => focusTracker.handlePointerDown(event.target);
+    const closeOnDesktop = () => {
+      if (!desktop.matches) return;
+      const focusInMenu = focusTracker.consumeRestoreIntent(document.activeElement);
+      setIsOpen(false);
+      if (focusInMenu) {
+        menuButtonRef.current
+          ?.closest('header')
+          ?.querySelector<HTMLAnchorElement>('nav a[href]')
+          ?.focus();
+      }
+    };
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setHasScrolled(window.scrollY > 12);
