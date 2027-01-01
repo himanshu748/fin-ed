@@ -32,8 +32,7 @@ export function createMobileMenuFocusTracker({
       }
     },
     consumeRestoreIntent(activeElement: unknown) {
-      const shouldRestore =
-        focusWasInMobileMenu || isInMobileMenu(activeElement);
+      const shouldRestore = focusWasInMobileMenu || isInMobileMenu(activeElement);
       focusWasInMobileMenu = false;
       return shouldRestore;
     },
