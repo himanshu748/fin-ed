@@ -320,3 +320,48 @@ test('cleanup cancels pending work without publishing updates and allows effect 
   await restarted;
   assert.equal(updates.at(-1), 'live');
 });
+
+test('automatic polls wait for a slow request and resume after it completes', async (t) => {
+  const { refresh, poll, requests, updates } = controlledRefresh(t);
+  const first = refresh();
+  const body = Promise.withResolvers();
+  const reading = Promise.withResolvers();
+  requests[0].resolve({
+    ok: true,
+    json: () => {
+      reading.resolve();
+      return body.promise;
+    },
+  });
+  await reading.promise;
+
+  await poll();
+  await poll();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].signal.aborted, false);
+
+  body.resolve(validSummary({ success_definition: 'Slow snapshot' }));
+  await first;
+  assert.deepEqual(updates, ['Slow snapshot', 'live']);
+
+  const next = poll();
+  assert.equal(requests.length, 2);
+  requests[1].resolve(Response.json(validSummary({ success_definition: 'Next snapshot' })));
+  await next;
+  assert.deepEqual(updates.slice(2), ['Next snapshot', 'live']);
+});
+
+test('manual refresh supersedes a poll without letting an old completion clear the active request', async (t) => {
+  const { refresh, poll, requests, updates } = controlledRefresh(t);
+  const oldPoll = poll();
+  const manual = refresh();
+  assert.equal(requests[0].signal.aborted, true);
+  requests[0].resolve(Response.json(validSummary()));
+  await oldPoll;
+  await poll();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].signal.aborted, false);
+  requests[1].resolve(Response.json(validSummary({ success_definition: 'Manual snapshot' })));
+  await manual;
+  assert.deepEqual(updates, ['Manual snapshot', 'live']);
+});
